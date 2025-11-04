@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP 카메라 통합 제어 패널</title>
+    <style>
+        /* 전역 스타일 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        /* 헤더 */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .header .version {
+            font-size: 16px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 섹션 공통 스타일 */
+        .section {
+            margin-bottom: 20px;
+            padding: 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 아코디언 스타일 */
+        .accordion-section {
+            margin-bottom: 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fafafa;
+            overflow: hidden;
+        }
+
+        .accordion-header {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.3s;
+        }
+
+        .accordion-header:hover {
+            background: linear-gradient(135deg, #5568d3 0%, #6a3d8a 100%);
+        }
+
+        .accordion-header .icon {
+            font-size: 20px;
+            margin-right: 10px;
+            transition: transform 0.3s;
+        }
+
+        .accordion-header.collapsed .icon {
+            transform: rotate(-90deg);
+        }
+
+        .accordion-header h2 {
+            font-size: 20px;
+            flex: 1;
+            margin: 0;
+        }
+
+        .accordion-content {
+            padding: 20px;
+            max-height: 5000px;
+            overflow: hidden;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+        }
+
+        .accordion-content.collapsed {
+            max-height: 0;
+            padding: 0 20px;
+        }
+
+        /* 대상 목록 스타일 */
+        .target-item {
+            display: grid;
+            grid-template-columns: auto 2fr 1fr 1fr 2fr auto;
+            gap: 10px;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            align-items: center;
+        }
+
+        .target-item .order-number {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 16px;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .target-item input {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+
+        .target-item input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        .target-status {
+            font-size: 10px;
+            color: #666;
+            padding: 5px;
+        }
+
+        /* API 목록 스타일 */
+        .api-item {
+            display: grid;
+            grid-template-columns: 40px 200px 2fr 120px 50px 50px;
+            gap: 10px;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            align-items: center;
+            cursor: move;
+            transition: all 0.2s;
+        }
+
+        .api-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .api-item.dragging {
+            opacity: 0.5;
+            background: #f0f0f0;
+        }
+
+        .api-item.drag-over {
+            border-top: 3px solid #667eea;
+        }
+
+        .api-item .order-number {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .api-item input[data-field="name"] {
+            width: 100%;
+            font-size: 10px;
+        }
+
+        .api-item input[data-field="path"] {
+            width: 100%;
+            font-size: 10px;
+        }
+
+        .api-item .wait-time-input {
+            width: 100%;
+            font-size: 10px;
+        }
+
+        /* 버튼 스타일 - 통일 */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        /* 기능 제어 버튼 - 세로폭 2/3 */
+        .btn-feature {
+            padding: 6px 14px !important;
+            font-size: 10px;
+        }
+
+        .btn-add {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-add:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+        }
+
+        .btn-remove {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-remove:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(220, 53, 69, 0.3);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-stop {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #ee5a52;
+        }
+
+        /* 시퀀스 제어 큰 버튼 */
+        .btn-sequence-control {
+            padding: 12px 30px !important;
+            font-size: 12px !important;
+        }
+
+        .btn-save {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-save:hover {
+            background: #5a6268;
+        }
+
+        .btn-apply-all {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-apply-all:hover {
+            background: #e0a800;
+        }
+
+        .btn-insert {
+            background: #17a2b8;
+            color: white;
+            padding: 6px 10px;
+            font-size: 10px;
+        }
+
+        .btn-insert:hover {
+            background: #138496;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        /* 기능 제어 버튼 그룹 */
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .button-subgroup {
+            display: flex;
+            gap: 8px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .subsection-title {
+            font-weight: 600;
+            color: #444;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .subsection-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: #667eea;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        /* 파라미터 그리드 */
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .param-group {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+
+        .param-group label {
+            display: block;
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 8px;
+        }
+
+        .param-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+
+        /* 상태 표시 */
+        .status-display {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        .status-display .status-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .status-display .status-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        /* 통계 패널 */
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        .stat-card .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-card .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        /* 타임스탬프 */
+        .timestamps {
+            display: flex;
+            gap: 30px;
+            justify-content: center;
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+
+        .timestamp-item {
+            text-align: center;
+        }
+
+        .timestamp-item .label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .timestamp-item .value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 컨트롤 버튼 */
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        /* 로그 패널 */
+        .log-panel {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 6px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 3px 0;
+        }
+
+        .log-entry.success {
+            color: #4ec9b0;
+        }
+
+        .log-entry.error {
+            color: #f48771;
+        }
+
+        .log-entry.info {
+            color: #9cdcfe;
+        }
+
+        .log-entry.warning {
+            color: #dcdcaa;
+        }
+
+        /* 스크롤바 */
+        .log-panel::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .log-panel::-webkit-scrollbar-track {
+            background: #2d2d2d;
+            border-radius: 5px;
+        }
+
+        .log-panel::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 5px;
+        }
+
+        .log-panel::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+
+        /* 주의사항 박스 */
+        .notice-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 10px;
+            font-size: 10px;
+            color: #856404;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #856404;
+        }
+
+        /* 반응형 */
+        @media (max-width: 768px) {
+            .target-item {
+                grid-template-columns: auto 1fr;
+            }
+
+            .api-item {
+                grid-template-columns: auto 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 헤더 -->
+        <div class="header">
+            <h1>🎥 IP 카메라 통합 제어 패널 <span class="version">v3.0.0</span></h1>
+        </div>
+
+        <div class="warning-box">
+            <strong>주의:</strong> 브라우저의 CORS 정책으로 인해 API 요청이 차단될 수 있습니다. Chrome CORS 확장 프로그램 사용을 권장합니다.
+        </div>
+
+        <!-- 대상 IP 카메라 목록 (항상 표시) -->
+        <div class="section">
+            <div class="section-title">
+                📋 대상 IP 카메라 목록
+                <button class="btn btn-add" onclick="addTarget()">+ 대상 추가</button>
+                <button class="btn btn-apply-all" onclick="applyCredentialsToAll()">🔑 ID/PW 전체 적용</button>
+                <button class="btn btn-apply-all" onclick="autoFillIPs()">🔢 IP 자동 채우기</button>
+                <button class="btn btn-save" onclick="saveSettings()">💾 설정 저장</button>
+                <button class="btn btn-save" onclick="loadSettings()">📂 설정 불러오기</button>
+            </div>
+            <div class="notice-box">
+                💡 IP 주소는 IP:포트 형식으로 입력하세요 (예: 192.168.0.101:80)<br>
+                💡 'ID/PW 전체 적용': 첫 번째 대상의 ID/PW를 모든 대상에 복사<br>
+                💡 'IP 자동 채우기': 첫 번째 IP의 마지막 숫자를 1씩 증가시켜 자동 채움
+            </div>
+            <div id="targetList" style="margin-top: 15px;">
+                <!-- 대상 항목들이 여기에 추가됩니다 -->
+            </div>
+        </div>
+
+        <!-- 기능 제어 (아코디언) -->
+        <div class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">
+                <span class="icon">▼</span>
+                <h2>⚡ 기능 제어 (빠른 명령)</h2>
+            </div>
+            <div class="accordion-content">
+                <!-- PTZ Zoom -->
+                <div class="subsection-title">PTZ Zoom</div>
+                <div class="button-group">
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('ZOOM_IN')">Zoom In</button>
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('ZOOM_OUT')">Zoom Out</button>
+                </div>
+
+                <!-- PTZ Presets -->
+                <div class="subsection-title">PTZ Presets</div>
+                <div class="button-group">
+                    <div class="button-subgroup">
+                        <button class="btn btn-warning btn-feature" onclick="executeCommand('PRESET1_SET')">Preset 1 SET</button>
+                        <button class="btn btn-primary btn-feature" onclick="executeCommand('PRESET1_GO')">Preset 1 GO</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-warning btn-feature" onclick="executeCommand('PRESET2_SET')">Preset 2 SET</button>
+                        <button class="btn btn-primary btn-feature" onclick="executeCommand('PRESET2_GO')">Preset 2 GO</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-warning btn-feature" onclick="executeCommand('PRESET3_SET')">Preset 3 SET</button>
+                        <button class="btn btn-primary btn-feature" onclick="executeCommand('PRESET3_GO')">Preset 3 GO</button>
+                    </div>
+                </div>
+
+                <div class="button-group" style="margin-top: 10px;">
+                    <div class="button-subgroup" style="flex-direction: column; min-width: 250px;">
+                        <select id="presetSelector" style="padding: 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 10px; margin-bottom: 8px;">
+                            <option value="">프리셋 선택 (4-500)</option>
+                        </select>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn btn-warning btn-feature" onclick="executePresetCommand('SET')" style="flex: 1;">SET</button>
+                            <button class="btn btn-primary btn-feature" onclick="executePresetCommand('GO')" style="flex: 1;">GO</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TDN -->
+                <div class="subsection-title">TDN (Day/Night)</div>
+                <div class="button-group">
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('TDN_AUTO')">TDN Auto</button>
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('TDN_DAY')">TDN Day (Color)</button>
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('TDN_NIGHT')">TDN Night (B/W)</button>
+                </div>
+
+                <!-- IR Control -->
+                <div class="subsection-title">IR Control</div>
+                <div class="button-group">
+                    <button class="btn btn-success btn-feature" onclick="executeCommand('IR_CONTROL_ON')">IR Control ON</button>
+                    <button class="btn btn-secondary btn-feature" onclick="executeCommand('IR_CONTROL_OFF')">IR Control OFF</button>
+                </div>
+
+                <!-- Denoise -->
+                <div class="subsection-title">Denoise (노이즈 감소)</div>
+                <div class="button-group">
+                    <button class="btn btn-success btn-feature" onclick="executeCommand('DENOISE_ON')">Denoise ON</button>
+                    <button class="btn btn-secondary btn-feature" onclick="executeCommand('DENOISE_OFF')">Denoise OFF</button>
+                </div>
+
+                <!-- HDR & WDR -->
+                <div class="subsection-title">HDR & WDR</div>
+                <div class="button-group">
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('HDR_ON')">HDR ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('HDR_OFF')">HDR OFF</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('WDR_ON')">WDR ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('WDR_OFF')">WDR OFF</button>
+                    </div>
+                </div>
+
+                <!-- Image Flip -->
+                <div class="subsection-title">Image Flip</div>
+                <div class="button-group">
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('FLIP_HORIZONTAL_ON')">가로 플립 ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('FLIP_HORIZONTAL_OFF')">가로 플립 OFF</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('FLIP_VERTICAL_ON')">세로 플립 ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('FLIP_VERTICAL_OFF')">세로 플립 OFF</button>
+                    </div>
+                </div>
+
+                <!-- Lens Offset -->
+                <div class="subsection-title">Lens Offset</div>
+                <div class="button-group">
+                    <button class="btn btn-primary btn-feature" onclick="executeCommand('LENS_OFFSET')">Lens Offset Adjust</button>
+                </div>
+
+                <!-- OSD -->
+                <div class="subsection-title">OSD (On-Screen Display)</div>
+                <div class="button-group">
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('HAILO_OSD_ON')">Hailo OSD ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('HAILO_OSD_OFF')">Hailo OSD OFF</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('CV_OSD_ON')">CV OSD ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('CV_OSD_OFF')">CV OSD OFF</button>
+                    </div>
+                    <div class="button-subgroup">
+                        <button class="btn btn-success btn-feature" onclick="executeCommand('TIME_OSD_ON')">Time OSD ON</button>
+                        <button class="btn btn-secondary btn-feature" onclick="executeCommand('TIME_OSD_OFF')">Time OSD OFF</button>
+                    </div>
+                </div>
+
+                <!-- Telnet -->
+                <div class="subsection-title">Telnet</div>
+                <div class="button-group">
+                    <button class="btn btn-success btn-feature" onclick="executeCommand('TELNET_ON')">Telnet ON</button>
+                    <button class="btn btn-secondary btn-feature" onclick="executeCommand('TELNET_OFF')">Telnet OFF</button>
+                </div>
+
+                <!-- Maintenance -->
+                <div class="subsection-title">System Maintenance (위험한 작업)</div>
+                <div class="button-group">
+                    <button class="btn btn-danger btn-feature" onclick="executeCommand('REBOOT')">Reboot Cameras</button>
+                    <button class="btn btn-danger btn-feature" onclick="executeCommand('FACTORY_RESET')">Factory Reset</button>
+                    <button class="btn btn-danger btn-feature" onclick="executeCommand('DELETE_LOG')">Delete System Log</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- API 명령 시퀀스 자동화 (아코디언) -->
+        <div class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">
+                <span class="icon">▼</span>
+                <h2>🔁 API 명령 시퀀스 자동화 (스트레스 테스트)</h2>
+            </div>
+            <div class="accordion-content">
+                <!-- API 명령 목록 -->
+                <div class="subsection-title">API 명령 시퀀스 (1 사이클)</div>
+                <button class="btn btn-add" onclick="addApiCommand()">+ API 추가</button>
+                <div class="notice-box">
+                    💡 API 경로만 입력하세요. http://{ip}/ 부분은 자동으로 추가됩니다.<br>
+                    💡 각 API 명령 후 대기할 시간(초)을 개별 설정할 수 있습니다.<br>
+                    💡 마우스로 드래그하여 순서를 변경하거나, + 버튼으로 아래에 새 항목을 추가할 수 있습니다.
+                </div>
+                <div id="apiList" style="margin-top: 15px;">
+                    <!-- API 항목들이 여기에 추가됩니다 -->
+                </div>
+
+                <!-- 실행 파라미터 -->
+                <div class="subsection-title" style="margin-top: 30px;">⚙️ 실행 파라미터</div>
+                <div class="params-grid">
+                    <div class="param-group">
+                        <label for="totalCycles">총 사이클 수 (0=무한)</label>
+                        <input type="number" id="totalCycles" value="0" min="0" max="10000">
+                    </div>
+                    <div class="status-display">
+                        <div class="status-label">현재 사이클</div>
+                        <div class="status-value" id="currentCycleDisplay">0 / 0</div>
+                    </div>
+                    <div class="status-display">
+                        <div class="status-label">현재 단계</div>
+                        <div class="status-value" id="currentStepDisplay" style="font-size: 16px;">대기 중</div>
+                    </div>
+                </div>
+
+                <!-- 통계 -->
+                <div class="stats-panel" style="margin-top: 20px;">
+                    <div class="stat-card">
+                        <div class="stat-label">총 요청 수</div>
+                        <div class="stat-value" id="totalRequests">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">성공</div>
+                        <div class="stat-value" id="successCount" style="color: #28a745;">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">실패</div>
+                        <div class="stat-value" id="failureCount" style="color: #dc3545;">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">경과 시간</div>
+                        <div class="stat-value" id="elapsedTime">00:00:00</div>
+                    </div>
+                </div>
+
+                <!-- 타임스탬프 -->
+                <div class="timestamps">
+                    <div class="timestamp-item">
+                        <div class="label">시작 시각</div>
+                        <div class="value" id="startTime">-</div>
+                    </div>
+                    <div class="timestamp-item">
+                        <div class="label">완료 시각</div>
+                        <div class="value" id="endTime">-</div>
+                    </div>
+                </div>
+
+                <!-- 컨트롤 버튼 -->
+                <div class="controls">
+                    <button class="btn btn-primary btn-sequence-control" id="startBtn" onclick="startSequence()">▶️ 시작</button>
+                    <button class="btn btn-stop btn-sequence-control" id="stopBtn" onclick="stopSequence()" disabled>⏹️ 중지</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 로그 패널 -->
+        <div class="section">
+            <div class="section-title">
+                📜 실행 로그
+                <button class="btn btn-remove" onclick="clearLog()" style="margin-left: auto;">🗑️ 로그 지우기</button>
+                <button class="btn btn-save" onclick="downloadLog()">📥 로그 다운로드 (CSV)</button>
+            </div>
+            <div class="log-panel" id="logPanel">
+                <div class="log-entry info">로그가 여기에 표시됩니다...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 전역 변수 ====================
+        const VERSION = '3.0.0';
+        const FETCH_TIMEOUT = 8000;
+        let isRunning = false;
+        let shouldStop = false;
+        let currentCycle = 0;
+        let totalCycles = 0;
+        let startTimestamp = null;
+        let elapsedInterval = null;
+        let logEntries = [];
+        let stats = {
+            totalRequests: 0,
+            successCount: 0,
+            failureCount: 0
+        };
+
+        // 기본 API 템플릿
+        const defaultApis = [
+            { name: 'Denoise ON', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DENOISE_MODE=3', waitTime: 60 },
+            { name: 'EIS ON', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DIS_MODE=1', waitTime: 60 },
+            { name: 'EIS OFF', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DIS_MODE=0', waitTime: 60 },
+            { name: 'Denoise OFF', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DENOISE_MODE=0', waitTime: 60 },
+            { name: 'EIS ON', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DIS_MODE=1', waitTime: 60 },
+            { name: 'EIS OFF', path: 'httpapi/WriteParam?action=writeparam&CAM_HI_DIS_MODE=0', waitTime: 0 }
+        ];
+
+        // 기능 제어 API 명령어
+        const API_COMMANDS = {
+            'TDN_AUTO': ['/httpapi/WriteParam?action=writeparam&CAM_HI_TDN_MODE=1'],
+            'TDN_DAY': ['/httpapi/WriteParam?action=writeparam&CAM_HI_TDN_MODE=2'],
+            'TDN_NIGHT': ['/httpapi/WriteParam?action=writeparam&CAM_HI_TDN_MODE=3'],
+            'DENOISE_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_DENOISE_MODE=3'],
+            'DENOISE_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_DENOISE_MODE=0'],
+            'HDR_ON': [
+                '/httpapi/WriteParam?action=writeparam&CAM_HI_AE_MODE=2',
+                '/httpapi/WriteParam?action=writeparam&CAM_HI_DENOISE_MODE=0'
+            ],
+            'HDR_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_AE_MODE=0'],
+            'HAILO_OSD_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_ISP_DISPLAY_INFO=1'],
+            'HAILO_OSD_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_ISP_DISPLAY_INFO=0'],
+            'CV_OSD_ON': ['/httpapi/TestSystem?TEST_WRITE=950003050102a0'],
+            'CV_OSD_OFF': ['/httpapi/TestSystem?TEST_WRITE=950003050103a1'],
+            'TIME_OSD_ON': ['/httpapi/WriteParam?action=writeparam&VID_BURNINTIME=1'],
+            'TIME_OSD_OFF': ['/httpapi/WriteParam?action=writeparam&VID_BURNINTIME=0'],
+            'TELNET_ON': ['/httpapi/WriteParam?action=writeparam&SYS_TELNET_ON=1'],
+            'TELNET_OFF': ['/httpapi/WriteParam?action=writeparam&SYS_TELNET_ON=0'],
+            'ZOOM_IN': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_MOVE=zoomin,-1'],
+            'ZOOM_OUT': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_MOVE=zoomout,-1'],
+            'IR_CONTROL_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_TDN_IR_CONTROL=1'],
+            'IR_CONTROL_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_TDN_IR_CONTROL=2'],
+            'WDR_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_AE_MODE=5'],
+            'WDR_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_AE_MODE=0'],
+            'FLIP_HORIZONTAL_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_FLIP_HORIZON=1'],
+            'FLIP_HORIZONTAL_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_FLIP_HORIZON=0'],
+            'FLIP_VERTICAL_ON': ['/httpapi/WriteParam?action=writeparam&CAM_HI_FLIP_VERTICAL=1'],
+            'FLIP_VERTICAL_OFF': ['/httpapi/WriteParam?action=writeparam&CAM_HI_FLIP_VERTICAL=0'],
+            'PRESET1_SET': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETSET=1'],
+            'PRESET1_GO': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETGOTO=1'],
+            'PRESET2_SET': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETSET=2'],
+            'PRESET2_GO': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETGOTO=2'],
+            'PRESET3_SET': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETSET=3'],
+            'PRESET3_GO': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_PRESETGOTO=3'],
+            'LENS_OFFSET': ['/httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&PTZ_LENSOFFSETADJUST=1'],
+            'REBOOT': ['/httpapi/WriteParam?action=writeparam&SYS_REBOOT=0'],
+            'FACTORY_RESET': ['/httpapi/WriteParam?action=writeparam&SYS_RESET_V2=5'],
+            'DELETE_LOG': ['/httpapi/WriteParam?action=writeparam&SYS_DELETE_NEWLOGFILE=65535']
+        };
+
+        const DANGEROUS_COMMANDS = ['REBOOT', 'FACTORY_RESET', 'DELETE_LOG'];
+
+        // ==================== 초기화 ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            // 기본 대상 3개 추가
+            for (let i = 0; i < 3; i++) {
+                addTarget();
+            }
+
+            // 기본 API 명령 추가
+            defaultApis.forEach(api => {
+                addApiCommand(api.name, api.path, api.waitTime);
+            });
+
+            // 프리셋 드롭다운 초기화
+            const presetSelector = document.getElementById('presetSelector');
+            for (let i = 4; i <= 500; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = `Preset ${i}`;
+                presetSelector.appendChild(option);
+            }
+
+            addLog(`IP 카메라 통합 제어 패널 v${VERSION} - 시스템이 준비되었습니다.`, 'info');
+
+            // 저장된 설정 확인
+            if (localStorage.getItem('cameraUnifiedSettings')) {
+                addLog('저장된 설정을 발견했습니다. "설정 불러오기" 버튼을 눌러주세요.', 'info');
+            }
+        });
+
+        // ==================== 아코디언 토글 ====================
+        function toggleAccordion(header) {
+            header.classList.toggle('collapsed');
+            const content = header.nextElementSibling;
+            content.classList.toggle('collapsed');
+        }
+
+        // ==================== 대상 관리 ====================
+        function addTarget(ip = '', id = '', pw = '') {
+            const targetList = document.getElementById('targetList');
+            const index = targetList.children.length;
+
+            const targetDiv = document.createElement('div');
+            targetDiv.className = 'target-item';
+            targetDiv.innerHTML = `
+                <div class="order-number">${index + 1}</div>
+                <input type="text" placeholder="IP 주소 (예: 192.168.0.101:80)" value="${ip}" data-field="ip">
+                <input type="text" placeholder="ID" value="${id}" data-field="id">
+                <input type="password" placeholder="Password" value="${pw}" data-field="pw">
+                <div class="target-status" data-status="ready">상태: 대기 중</div>
+                <button class="btn btn-remove" onclick="removeTarget(this)">-</button>
+            `;
+
+            targetList.appendChild(targetDiv);
+            updateTargetOrderNumbers();
+        }
+
+        function removeTarget(btn) {
+            if (isRunning) {
+                alert('실행 중에는 대상을 제거할 수 없습니다.');
+                return;
+            }
+            btn.parentElement.remove();
+            updateTargetOrderNumbers();
+        }
+
+        function updateTargetOrderNumbers() {
+            const targetItems = document.querySelectorAll('#targetList .target-item');
+            targetItems.forEach((item, index) => {
+                const orderNum = item.querySelector('.order-number');
+                if (orderNum) {
+                    orderNum.textContent = index + 1;
+                }
+            });
+        }
+
+        // ==================== API 명령 관리 ====================
+        function addApiCommand(name = '', path = '', waitTime = 60, insertAfter = null) {
+            const apiList = document.getElementById('apiList');
+            const index = apiList.children.length;
+
+            const apiDiv = document.createElement('div');
+            apiDiv.className = 'api-item';
+            apiDiv.draggable = true;
+            apiDiv.innerHTML = `
+                <div class="order-number">${index + 1}</div>
+                <input type="text" placeholder="명령 이름" value="${name}"
+                       data-field="name">
+                <input type="text" placeholder="API 경로" value="${path}"
+                       data-field="path">
+                <input type="number" placeholder="대기(초)" value="${waitTime}"
+                       data-field="waitTime" class="wait-time-input" min="0" max="3600">
+                <button class="btn btn-insert" onclick="insertApiBelow(this)" title="아래에 추가">+</button>
+                <button class="btn btn-remove" onclick="removeApiCommand(this)">-</button>
+            `;
+
+            // 드래그 앤 드롭 이벤트 리스너
+            apiDiv.addEventListener('dragstart', handleDragStart);
+            apiDiv.addEventListener('dragover', handleDragOver);
+            apiDiv.addEventListener('drop', handleDrop);
+            apiDiv.addEventListener('dragend', handleDragEnd);
+
+            if (insertAfter) {
+                insertAfter.parentNode.insertBefore(apiDiv, insertAfter.nextSibling);
+            } else {
+                apiList.appendChild(apiDiv);
+            }
+
+            updateApiOrderNumbers();
+        }
+
+        // 특정 항목 아래에 새 API 추가
+        function insertApiBelow(btn) {
+            if (isRunning) {
+                alert('실행 중에는 API 명령을 추가할 수 없습니다.');
+                return;
+            }
+            const currentItem = btn.closest('.api-item');
+            addApiCommand('', '', 60, currentItem);
+        }
+
+        // 드래그 앤 드롭 핸들러
+        let draggedElement = null;
+
+        function handleDragStart(e) {
+            if (isRunning) {
+                e.preventDefault();
+                return;
+            }
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+
+            const item = e.target.closest('.api-item');
+            if (item && item !== draggedElement) {
+                item.classList.add('drag-over');
+            }
+            return false;
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+
+            const dropTarget = e.target.closest('.api-item');
+
+            if (draggedElement && dropTarget && draggedElement !== dropTarget) {
+                const apiList = document.getElementById('apiList');
+                const allItems = [...apiList.children];
+                const draggedIndex = allItems.indexOf(draggedElement);
+                const dropIndex = allItems.indexOf(dropTarget);
+
+                if (draggedIndex < dropIndex) {
+                    dropTarget.parentNode.insertBefore(draggedElement, dropTarget.nextSibling);
+                } else {
+                    dropTarget.parentNode.insertBefore(draggedElement, dropTarget);
+                }
+
+                updateApiOrderNumbers();
+            }
+
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.classList.remove('drag-over');
+            });
+
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.classList.remove('drag-over');
+            });
+        }
+
+        function removeApiCommand(btn) {
+            if (isRunning) {
+                alert('실행 중에는 API 명령을 제거할 수 없습니다.');
+                return;
+            }
+            btn.parentElement.remove();
+            updateApiOrderNumbers();
+        }
+
+        function updateApiOrderNumbers() {
+            const apiItems = document.querySelectorAll('#apiList .api-item');
+            apiItems.forEach((item, index) => {
+                const orderNum = item.querySelector('.order-number');
+                if (orderNum) {
+                    orderNum.textContent = index + 1;
+                }
+            });
+        }
+
+        // ==================== 데이터 수집 ====================
+        function getTargets() {
+            const targets = [];
+            const targetItems = document.querySelectorAll('#targetList .target-item');
+
+            targetItems.forEach((item, index) => {
+                const ip = item.querySelector('[data-field="ip"]').value.trim();
+                const id = item.querySelector('[data-field="id"]').value.trim();
+                const pw = item.querySelector('[data-field="pw"]').value.trim();
+
+                if (ip) {
+                    targets.push({
+                        index,
+                        ip,
+                        id,
+                        pw,
+                        element: item,
+                        statusElement: item.querySelector('[data-status]')
+                    });
+                }
+            });
+
+            return targets;
+        }
+
+        function getApiCommands() {
+            const commands = [];
+            const apiItems = document.querySelectorAll('#apiList .api-item');
+
+            apiItems.forEach(item => {
+                const name = item.querySelector('[data-field="name"]').value.trim();
+                const path = item.querySelector('[data-field="path"]').value.trim();
+                const waitTime = parseInt(item.querySelector('[data-field="waitTime"]').value) || 0;
+
+                if (name && path) {
+                    commands.push({ name, path, waitTime });
+                }
+            });
+
+            return commands;
+        }
+
+        // ==================== ID/PW 전체 적용 ====================
+        function applyCredentialsToAll() {
+            const targetItems = document.querySelectorAll('#targetList .target-item');
+
+            if (targetItems.length < 1) {
+                alert('대상이 없습니다.');
+                return;
+            }
+
+            const firstTarget = targetItems[0];
+            const firstId = firstTarget.querySelector('[data-field="id"]').value;
+            const firstPw = firstTarget.querySelector('[data-field="pw"]').value;
+
+            if (!firstId && !firstPw) {
+                alert('첫 번째 대상의 ID 또는 PW를 먼저 입력해주세요.');
+                return;
+            }
+
+            let count = 0;
+            targetItems.forEach((item, index) => {
+                if (index > 0) {
+                    item.querySelector('[data-field="id"]').value = firstId;
+                    item.querySelector('[data-field="pw"]').value = firstPw;
+                    count++;
+                }
+            });
+
+            addLog(`ID/PW를 ${count}개 대상에 적용했습니다.`, 'success');
+            alert(`첫 번째 대상의 ID/PW를 ${count}개 대상에 적용했습니다.`);
+        }
+
+        // ==================== IP 자동 채우기 ====================
+        function autoFillIPs() {
+            const targetItems = document.querySelectorAll('#targetList .target-item');
+
+            if (targetItems.length < 2) {
+                alert('대상이 2개 이상 있어야 자동 채우기를 할 수 있습니다.');
+                return;
+            }
+
+            const firstTarget = targetItems[0];
+            const firstIp = firstTarget.querySelector('[data-field="ip"]').value.trim();
+
+            if (!firstIp) {
+                alert('첫 번째 대상의 IP를 먼저 입력해주세요.');
+                return;
+            }
+
+            let baseIp = firstIp;
+            let port = '';
+
+            if (firstIp.includes(':')) {
+                const parts = firstIp.split(':');
+                baseIp = parts[0];
+                port = ':' + parts[1];
+            }
+
+            const ipParts = baseIp.split('.');
+            if (ipParts.length !== 4) {
+                alert('올바른 IP 주소 형식이 아닙니다. (예: 192.168.0.101)');
+                return;
+            }
+
+            const ipPrefix = ipParts.slice(0, 3).join('.') + '.';
+            let lastOctet = parseInt(ipParts[3]);
+
+            if (isNaN(lastOctet)) {
+                alert('IP 주소의 마지막 숫자가 올바르지 않습니다.');
+                return;
+            }
+
+            let count = 0;
+            targetItems.forEach((item, index) => {
+                if (index > 0) {
+                    lastOctet++;
+                    if (lastOctet > 255) {
+                        addLog(`경고: IP의 마지막 숫자가 255를 초과했습니다. (${lastOctet})`, 'warning');
+                    }
+                    const newIp = ipPrefix + lastOctet + port;
+                    item.querySelector('[data-field="ip"]').value = newIp;
+                    count++;
+                }
+            });
+
+            addLog(`IP를 ${count}개 대상에 자동 채웠습니다.`, 'success');
+            alert(`IP가 자동으로 채워졌습니다!\n범위: ${firstIp} → ${ipPrefix}${lastOctet}${port}`);
+        }
+
+        // ==================== 설정 저장/불러오기 ====================
+        function saveSettings() {
+            const targets = [];
+            const targetItems = document.querySelectorAll('#targetList .target-item');
+            targetItems.forEach(item => {
+                targets.push({
+                    ip: item.querySelector('[data-field="ip"]').value,
+                    id: item.querySelector('[data-field="id"]').value,
+                    pw: item.querySelector('[data-field="pw"]').value
+                });
+            });
+
+            const apiCommands = [];
+            const apiItems = document.querySelectorAll('#apiList .api-item');
+            apiItems.forEach(item => {
+                apiCommands.push({
+                    name: item.querySelector('[data-field="name"]').value,
+                    path: item.querySelector('[data-field="path"]').value,
+                    waitTime: item.querySelector('[data-field="waitTime"]').value
+                });
+            });
+
+            const settings = {
+                targets,
+                apiCommands,
+                totalCycles: document.getElementById('totalCycles').value
+            };
+
+            localStorage.setItem('cameraUnifiedSettings', JSON.stringify(settings));
+            addLog('설정이 저장되었습니다.', 'success');
+            alert('설정이 성공적으로 저장되었습니다!');
+        }
+
+        function loadSettings() {
+            const saved = localStorage.getItem('cameraUnifiedSettings');
+
+            if (!saved) {
+                alert('저장된 설정이 없습니다.');
+                return;
+            }
+
+            try {
+                const settings = JSON.parse(saved);
+
+                document.getElementById('targetList').innerHTML = '';
+                document.getElementById('apiList').innerHTML = '';
+
+                settings.targets.forEach(target => {
+                    addTarget(target.ip, target.id, target.pw);
+                });
+
+                settings.apiCommands.forEach(cmd => {
+                    addApiCommand(cmd.name, cmd.path, cmd.waitTime);
+                });
+
+                document.getElementById('totalCycles').value = settings.totalCycles;
+
+                addLog('설정이 불러와졌습니다.', 'success');
+                alert('설정이 성공적으로 불러와졌습니다!');
+            } catch (e) {
+                alert('설정 불러오기 중 오류가 발생했습니다: ' + e.message);
+            }
+        }
+
+        // ==================== 로그 함수 ====================
+        function addLog(message, type = 'info') {
+            const logPanel = document.getElementById('logPanel');
+            const timestamp = new Date().toLocaleString('ko-KR', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+
+            logPanel.appendChild(logEntry);
+            logPanel.scrollTop = logPanel.scrollHeight;
+
+            logEntries.push({ timestamp, type, message });
+        }
+
+        function clearLog() {
+            const logPanel = document.getElementById('logPanel');
+            logPanel.innerHTML = '<div class="log-entry info">로그가 지워졌습니다.</div>';
+            logEntries = [];
+        }
+
+        function downloadLog() {
+            if (logEntries.length === 0) {
+                alert('다운로드할 로그가 없습니다.');
+                return;
+            }
+
+            let csv = 'Timestamp,Type,Message\n';
+            logEntries.forEach(entry => {
+                const message = entry.message.replace(/"/g, '""');
+                csv += `"${entry.timestamp}","${entry.type}","${message}"\n`;
+            });
+
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `camera_log_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+
+            addLog('로그가 CSV 파일로 다운로드되었습니다.', 'success');
+        }
+
+        // ==================== HTTP 요청 ====================
+        function fetchWithTimeout(url, options, timeout = FETCH_TIMEOUT) {
+            return Promise.race([
+                fetch(url, options),
+                new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('TIMEOUT')), timeout)
+                )
+            ]);
+        }
+
+        async function sendApiRequest(target, apiPath) {
+            const url = `http://${target.ip}/${apiPath}`;
+
+            const headers = {};
+            if (target.id && target.pw) {
+                const credentials = btoa(`${target.id}:${target.pw}`);
+                headers['Authorization'] = `Basic ${credentials}`;
+            }
+
+            try {
+                const response = await fetchWithTimeout(url, {
+                    method: 'GET',
+                    headers,
+                    mode: 'no-cors'
+                }, FETCH_TIMEOUT);
+
+                stats.totalRequests++;
+                stats.successCount++;
+                updateStats();
+
+                return { success: true, status: 'OK', response };
+            } catch (error) {
+                stats.totalRequests++;
+                stats.failureCount++;
+                updateStats();
+
+                if (error.message === 'TIMEOUT') {
+                    return { success: false, error: `TIMEOUT (${FETCH_TIMEOUT / 1000}s)` };
+                } else {
+                    return { success: false, error: error.message };
+                }
+            }
+        }
+
+        // ==================== 통계 업데이트 ====================
+        function updateStats() {
+            document.getElementById('totalRequests').textContent = stats.totalRequests;
+            document.getElementById('successCount').textContent = stats.successCount;
+            document.getElementById('failureCount').textContent = stats.failureCount;
+        }
+
+        // ==================== 경과 시간 ====================
+        function startElapsedTimer() {
+            startTimestamp = Date.now();
+            elapsedInterval = setInterval(() => {
+                const elapsed = Date.now() - startTimestamp;
+                const hours = Math.floor(elapsed / 3600000).toString().padStart(2, '0');
+                const minutes = Math.floor((elapsed % 3600000) / 60000).toString().padStart(2, '0');
+                const seconds = Math.floor((elapsed % 60000) / 1000).toString().padStart(2, '0');
+                document.getElementById('elapsedTime').textContent = `${hours}:${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        function stopElapsedTimer() {
+            if (elapsedInterval) {
+                clearInterval(elapsedInterval);
+                elapsedInterval = null;
+            }
+        }
+
+        // ==================== 시퀀스 실행 ====================
+        async function executeSequence() {
+            const targets = getTargets();
+            const apiCommands = getApiCommands();
+            totalCycles = parseInt(document.getElementById('totalCycles').value);
+
+            if (targets.length === 0) {
+                alert('대상 IP 카메라를 최소 1개 이상 입력하세요.');
+                return;
+            }
+
+            if (apiCommands.length === 0) {
+                alert('API 명령을 최소 1개 이상 입력하세요.');
+                return;
+            }
+
+            lockUI(true);
+
+            const startTimeStr = new Date().toLocaleString('ko-KR');
+            document.getElementById('startTime').textContent = startTimeStr;
+            document.getElementById('endTime').textContent = '-';
+
+            stats = { totalRequests: 0, successCount: 0, failureCount: 0 };
+            updateStats();
+
+            startElapsedTimer();
+
+            addLog(`=== 시퀀스 시작 ===`, 'info');
+            addLog(`대상 수: ${targets.length}개, API 명령 수: ${apiCommands.length}개`, 'info');
+            addLog(`총 사이클: ${totalCycles === 0 ? '무한' : totalCycles}회`, 'info');
+
+            currentCycle = 0;
+            while (!shouldStop && (totalCycles === 0 || currentCycle < totalCycles)) {
+                currentCycle++;
+                updateCycleDisplay();
+
+                addLog(`\n--- 사이클 ${currentCycle}${totalCycles > 0 ? '/' + totalCycles : ''} 시작 ---`, 'info');
+
+                for (let i = 0; i < apiCommands.length; i++) {
+                    if (shouldStop) break;
+
+                    const cmd = apiCommands[i];
+                    document.getElementById('currentStepDisplay').textContent = `${cmd.name}`;
+
+                    addLog(`\n단계: ${cmd.name}`, 'warning');
+
+                    const promises = targets.map(target =>
+                        sendApiRequest(target, cmd.path)
+                            .then(result => ({ target, result }))
+                    );
+
+                    const results = await Promise.allSettled(promises);
+
+                    results.forEach(promiseResult => {
+                        if (promiseResult.status === 'fulfilled') {
+                            const { target, result } = promiseResult.value;
+                            if (result.success) {
+                                addLog(`  ✓ ${target.ip} : ${result.status}`, 'success');
+                                target.statusElement.textContent = `상태: 성공 (${cmd.name})`;
+                                target.statusElement.style.color = '#28a745';
+                            } else {
+                                addLog(`  ✗ ${target.ip} : ${result.error}`, 'error');
+                                target.statusElement.textContent = `상태: 실패 (${result.error})`;
+                                target.statusElement.style.color = '#dc3545';
+                            }
+                        } else {
+                            addLog(`  ✗ 요청 처리 중 오류: ${promiseResult.reason}`, 'error');
+                        }
+                    });
+
+                    if (cmd.waitTime > 0) {
+                        addLog(`  ⏳ ${cmd.waitTime}초 대기 중...`, 'info');
+                        await sleep(cmd.waitTime * 1000);
+                    }
+                }
+
+                addLog(`--- 사이클 ${currentCycle} 완료 ---\n`, 'info');
+            }
+
+            stopElapsedTimer();
+
+            const endTimeStr = new Date().toLocaleString('ko-KR');
+            document.getElementById('endTime').textContent = endTimeStr;
+            document.getElementById('currentStepDisplay').textContent = shouldStop ? '중지됨' : '완료';
+
+            if (shouldStop) {
+                addLog(`\n=== 사용자에 의해 중지됨 ===`, 'warning');
+                alert(`시퀀스가 중지되었습니다.\n완료된 사이클: ${currentCycle}회`);
+            } else {
+                addLog(`\n=== 모든 사이클 완료 ===`, 'success');
+                alert(`시퀀스가 완료되었습니다!\n완료된 사이클: ${currentCycle}회`);
+            }
+
+            lockUI(false);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function updateCycleDisplay() {
+            const displayText = totalCycles === 0
+                ? `${currentCycle} / 무한`
+                : `${currentCycle} / ${totalCycles}`;
+            document.getElementById('currentCycleDisplay').textContent = displayText;
+        }
+
+        function lockUI(lock) {
+            isRunning = lock;
+
+            document.querySelectorAll('#targetList input, #apiList input, #totalCycles').forEach(el => {
+                el.disabled = lock;
+            });
+
+            document.querySelectorAll('.btn-add, .btn-remove, .btn-apply-all, .btn-save, .btn-insert').forEach(btn => {
+                btn.disabled = lock;
+            });
+
+            // 드래그 비활성화
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.draggable = !lock;
+            });
+
+            document.getElementById('startBtn').disabled = lock;
+            document.getElementById('stopBtn').disabled = !lock;
+        }
+
+        function startSequence() {
+            if (isRunning) return;
+            shouldStop = false;
+            executeSequence();
+        }
+
+        function stopSequence() {
+            if (!isRunning) return;
+            const confirm = window.confirm('시퀀스를 중지하시겠습니까?');
+            if (confirm) {
+                shouldStop = true;
+                addLog('중지 요청됨...', 'warning');
+            }
+        }
+
+        // ==================== 기능 제어 명령 실행 ====================
+        async function executeCommand(commandKey) {
+            if (DANGEROUS_COMMANDS.includes(commandKey)) {
+                const confirmMessages = {
+                    'REBOOT': '정말로 모든 카메라를 재부팅하시겠습니까?',
+                    'FACTORY_RESET': '경고: 모든 카메라를 공장 초기화하시겠습니까?',
+                    'DELETE_LOG': '모든 카메라의 시스템 로그를 삭제하시겠습니까?'
+                };
+
+                if (!confirm(confirmMessages[commandKey])) {
+                    addLog(`[취소됨] ${commandKey} 작업이 취소되었습니다.`, 'warning');
+                    return;
+                }
+            }
+
+            const targets = getTargets();
+            if (targets.length === 0) {
+                addLog('카메라가 등록되어 있지 않습니다.', 'error');
+                alert('대상 IP 카메라를 먼저 등록해주세요.');
+                return;
+            }
+
+            const apiPaths = API_COMMANDS[commandKey];
+            if (!apiPaths) {
+                addLog(`알 수 없는 명령어: ${commandKey}`, 'error');
+                return;
+            }
+
+            addLog(`\n===== ${commandKey} 명령 실행 시작 =====`, 'info');
+            addLog(`실행 시간: ${new Date().toLocaleString()}`, 'info');
+
+            for (const target of targets) {
+                addLog(`\n[${target.ip}] 실행 중...`, 'info');
+
+                for (let i = 0; i < apiPaths.length; i++) {
+                    const apiPath = apiPaths[i];
+                    const result = await sendApiRequest(target, apiPath.replace(/^\//, ''));
+
+                    if (result.success) {
+                        addLog(`  [${target.ip}] API ${i + 1}/${apiPaths.length}: OK`, 'success');
+                    } else {
+                        addLog(`  [${target.ip}] API ${i + 1}/${apiPaths.length}: FAILED - ${result.error}`, 'error');
+                    }
+                }
+            }
+
+            addLog(`\n===== ${commandKey} 명령 실행 완료 =====`, 'success');
+        }
+
+        async function executePresetCommand(action) {
+            const presetSelector = document.getElementById('presetSelector');
+            const presetNum = presetSelector.value;
+
+            if (!presetNum) {
+                alert('프리셋 번호를 선택해주세요.');
+                return;
+            }
+
+            const targets = getTargets();
+            if (targets.length === 0) {
+                addLog('카메라가 등록되어 있지 않습니다.', 'error');
+                alert('대상 IP 카메라를 먼저 등록해주세요.');
+                return;
+            }
+
+            const apiAction = action === 'SET' ? 'PTZ_PRESETSET' : 'PTZ_PRESETGOTO';
+            const apiPath = `httpapi/SendPTZ?action=sendptz&PTZ_CHANNEL=1&${apiAction}=${presetNum}`;
+
+            addLog(`\n===== Preset ${presetNum} ${action} 명령 실행 시작 =====`, 'info');
+
+            for (const target of targets) {
+                addLog(`[${target.ip}] 실행 중...`, 'info');
+                const result = await sendApiRequest(target, apiPath);
+
+                if (result.success) {
+                    addLog(`  [${target.ip}] OK`, 'success');
+                } else {
+                    addLog(`  [${target.ip}] FAILED - ${result.error}`, 'error');
+                }
+            }
+
+            addLog(`===== Preset ${presetNum} ${action} 명령 실행 완료 =====`, 'success');
+        }
+    </script>
+</body>
+</html>
