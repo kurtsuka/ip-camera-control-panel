@@ -45,19 +45,61 @@ IP 카메라를 원격으로 제어하고 스트레스 테스트를 수행할 �
 
 ## 📋 시스템 요구사항
 
+### 웹 인터페이스
 - 최신 버전의 Chrome, Edge, Firefox 등 모던 브라우저
 - JavaScript 활성화 필수
 - 인터넷 연결 (카메라 API 호출용)
 
+### Python/ML 도구 (선택사항)
+- Python 3.8 이상
+- pip 패키지 관리자
+
+## 🐍 Python 환경 설정 (선택사항)
+
+카메라 영상에 대한 텍스트 분석 또는 ML 기능을 사용하려면 다음 단계를 따르세요:
+
+```bash
+# 의존성 설치
+pip install -r requirements.txt
+```
+
+### torchtext 사용 예제
+
+```bash
+# 예제 스크립트 실행
+python torchtext_example.py
+```
+
+또는 Jupyter Notebook에서:
+
+```python
+from torchtext.datasets import IMDB
+from torchtext.data.utils import get_tokenizer
+from torchtext.vocab import build_vocab_from_iterator
+
+# 자세한 내용은 torchtext_example.py 참조
+```
+
 ## 🛠️ 기술 스택
 
+### 웹 인터페이스
 - Pure HTML5, CSS3, JavaScript (ES6+)
 - 외부 종속성 없음 (단일 파일)
 - LocalStorage API
 - Drag and Drop API
 - Fetch API with timeout
 
+### Python/ML 도구 (선택사항)
+- PyTorch 2.0+
+- torchtext 0.15+
+- NumPy, Pandas
+
 ## 📝 버전 정보
+
+**v3.1.0** (2025-11-08)
+- Python/ML 도구 지원 추가
+- torchtext 예제 및 requirements.txt 추가
+- README 업데이트 (Python 환경 설정 가이드)
 
 **v3.0.0** (2025-11-04)
 - 통합 제어 패널 출시
